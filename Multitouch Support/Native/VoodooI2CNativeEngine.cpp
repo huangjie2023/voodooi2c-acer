@@ -48,10 +48,8 @@ MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouc
             valid_touch_count++;
         }
         
-        if (!transducer->confidence.value()) {
-            inputTransducer->fingerType = kMT2FingerTypePalm;
-        }
-        
+        // Acer 2.9.1 experiment: drop upstream confidence->palm reclassification only.
+        // Keep VoodooI2CDigitiserTransducer::confidence field so CHID 1.8 ABI (offset 0x218) stays intact.
         inputTransducer->isTransducerActive = transducer->tip_switch.value();
         inputTransducer->isPhysicalButtonDown = !transducer->has_secondary_button && transducer->physical_button.value(); // if it has secondary button, then it will be passed as buttons on the "trackpoint" device
         
