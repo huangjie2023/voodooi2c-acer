@@ -24,7 +24,7 @@ jobs:
           src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/ci-bootstrap.sh) && eval "$src" || exit 1
       - name: VoodooInput Bootstrap
         run: |
-          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/VoodooInput/master/VoodooInput/Scripts/bootstrap.sh) && eval "$src" || exit 1
+          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/VoodooInput/master/VoodooInput/Scripts/bootstrap.sh) && eval "$src" && mv VoodooInput Dependencies || exit 1
       - run: xcodebuild -project VoodooI2C/VoodooI2C.xcodeproj -scheme VoodooI2C -derivedDataPath build -jobs 1 -configuration Debug
       - run: xcodebuild -project VoodooI2C/VoodooI2C.xcodeproj -scheme VoodooI2C -derivedDataPath build -jobs 1 -configuration Release
       - name: Upload to Artifacts
