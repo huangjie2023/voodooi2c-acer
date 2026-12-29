@@ -29,8 +29,25 @@ jobs:
         run: python3 strip_logs.py "VoodooI2C/VoodooI2C" "Multitouch Support" "Dependencies/VoodooI2CACPIResourcesParser" "Dependencies/VoodooGPIO/VoodooGPIO/VoodooGPIO.hpp"
       - run: xcodebuild -project VoodooI2C/VoodooI2C.xcodeproj -scheme VoodooI2C -derivedDataPath build -jobs 1 -configuration Debug
       - run: xcodebuild -project VoodooI2C/VoodooI2C.xcodeproj -scheme VoodooI2C -derivedDataPath build -jobs 1 -configuration Release
+      - name: Checkout VoodooGPIO NoLog
+        uses: actions/checkout@v5
+        with:
+          repository: huangjie2023/VoodooGPIO
+          ref: nolog
+          path: Dependencies/VoodooGPIO
+      - name: Build VoodooGPIO NoLog
+        run: xcodebuild -project Dependencies/VoodooGPIO/VoodooGPIO.xcodeproj -target VoodooGPIO -configuration Release SYMROOT="$PWD/gpio-build" ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO
+      - name: Verify GPIO no logging
+        run: |
+          echo "IOLog syms: $(nm -u gpio-build/Release/VoodooGPIO.kext/Contents/MacOS/VoodooGPIO | grep -c IOLog || true)"
+      - name: Upload GPIO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoodooGPIO-NoLog
+          path: gpio-build/Release/VoodooGPIO.kext/Contents/MacOS/VoodooGPIO
       - name: Upload to Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Artifacts
           path: build/Build/Products/*/*.zip
+
