@@ -9,7 +9,7 @@ env:
 
 jobs:
   build:
-    name: Build
+    name: Build VoodooI2C 2.9.1 NoLog
     runs-on: macos-latest
     env:
       JOB_TYPE: BUILD
@@ -25,6 +25,8 @@ jobs:
       - name: VoodooInput Bootstrap
         run: |
           src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/VoodooInput/master/VoodooInput/Scripts/bootstrap.sh) && eval "$src" && mv VoodooInput Dependencies || exit 1
+      - name: Strip all IOLog calls
+        run: python3 strip_logs.py "VoodooI2C/VoodooI2C" "Multitouch Support" "Dependencies/VoodooI2CACPIResourcesParser" "Dependencies/VoodooGPIO/VoodooGPIO/VoodooGPIO.hpp"
       - run: xcodebuild -project VoodooI2C/VoodooI2C.xcodeproj -scheme VoodooI2C -derivedDataPath build -jobs 1 -configuration Debug
       - run: xcodebuild -project VoodooI2C/VoodooI2C.xcodeproj -scheme VoodooI2C -derivedDataPath build -jobs 1 -configuration Release
       - name: Upload to Artifacts
