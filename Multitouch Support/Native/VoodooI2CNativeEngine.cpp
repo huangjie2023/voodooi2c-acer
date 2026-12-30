@@ -125,7 +125,6 @@ bool VoodooI2CNativeEngine::start(IOService* provider) {
     setProperty(VOODOO_INPUT_PHYSICAL_MAX_X_KEY, parentProvider->physical_max_x, 32);
     setProperty(VOODOO_INPUT_PHYSICAL_MAX_Y_KEY, parentProvider->physical_max_y, 32);
 
-    setProperty("VoodooInputSupported", kOSBooleanTrue);
     
     stylus_check = 0;
 
