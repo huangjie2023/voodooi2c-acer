@@ -1,3 +1,7 @@
+// Acer quiet build: strip all IOLog output at compile time.
+#include <IOKit/IOLib.h>
+#undef IOLog
+#define IOLog(...) do {} while (0)
 //
 //  VoodooI2CControllerNub.cpp
 //  VoodooI2C
