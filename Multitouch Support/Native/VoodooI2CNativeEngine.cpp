@@ -117,8 +117,10 @@ MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouc
     // instance, so both devices must agree on a single coordinate system.
     // The USB panel is ~3x larger physically than the trackpad (309x174mm vs
     // 102x62mm), so a raw full-screen mapping produces ~1/3 the MT2 motion per
-    // millimetre. Apply a center-anchored gain matching the physical size ratio
-    // and clamp inside the shared plane so macOS scroll/pinch feels comparable.
+    // millimetre. MT2 finger coordinates are SInt16:13 (a single fixed-size
+    // plane), so gain and travel trade off directly: a full 3x gain leaves only
+    // 1/3 travel and clips pinch deltas. Use a moderate center-anchored gain
+    // that improves scroll speed while preserving ~55% travel for pinch.
     if (message.contact_count > 5)
         message.contact_count = 5;
     if (parentProvider && parentProvider->logical_max_x && parentProvider->logical_max_y) {
@@ -129,10 +131,10 @@ MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouc
             UInt32 dstY = tpMaxY->unsigned32BitValue();
             for (UInt32 i = 0; i < message.contact_count; i++) {
                 VoodooInputTransducer* t = &message.transducers[i];
-                t->currentCoordinates.x = acerMapTouchCoord(t->currentCoordinates.x, parentProvider->logical_max_x, dstX, 303, 100);
-                t->currentCoordinates.y = acerMapTouchCoord(t->currentCoordinates.y, parentProvider->logical_max_y, dstY, 280, 100);
-                t->previousCoordinates.x = acerMapTouchCoord(t->previousCoordinates.x, parentProvider->logical_max_x, dstX, 303, 100);
-                t->previousCoordinates.y = acerMapTouchCoord(t->previousCoordinates.y, parentProvider->logical_max_y, dstY, 280, 100);
+                t->currentCoordinates.x = acerMapTouchCoord(t->currentCoordinates.x, parentProvider->logical_max_x, dstX, 185, 100);
+                t->currentCoordinates.y = acerMapTouchCoord(t->currentCoordinates.y, parentProvider->logical_max_y, dstY, 175, 100);
+                t->previousCoordinates.x = acerMapTouchCoord(t->previousCoordinates.x, parentProvider->logical_max_x, dstX, 185, 100);
+                t->previousCoordinates.y = acerMapTouchCoord(t->previousCoordinates.y, parentProvider->logical_max_y, dstY, 175, 100);
             }
         }
     }
