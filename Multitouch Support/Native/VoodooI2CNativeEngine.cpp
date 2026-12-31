@@ -18,12 +18,12 @@ static inline UInt32 acerMapTouchCoord(UInt32 value, UInt32 srcMax, UInt32 dstMa
                                        UInt32 gainNum, UInt32 gainDen) {
     if (srcMax == 0 || dstMax == 0 || gainDen == 0)
         return 0;
-    Int64 base = (Int64)value * dstMax / srcMax;
-    Int64 center = (Int64)dstMax / 2;
-    Int64 scaled = (base - center) * gainNum / gainDen + center;
+    SInt64 base = (SInt64)value * dstMax / srcMax;
+    SInt64 center = (SInt64)dstMax / 2;
+    SInt64 scaled = (base - center) * gainNum / gainDen + center;
     if (scaled < 0)
         return 0;
-    if (scaled > (Int64)dstMax)
+    if (scaled > (SInt64)dstMax)
         return dstMax;
     return (UInt32)scaled;
 }
