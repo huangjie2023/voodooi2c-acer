@@ -11,6 +11,23 @@
 #define super VoodooI2CMultitouchEngine
 OSDefineMetaClassAndStructors(VoodooI2CNativeEngine, VoodooI2CMultitouchEngine);
 
+// Center-anchored coordinate mapping with motion gain, clamped to the shared
+// MT2 logical plane. Both current and previous coordinates use the same map,
+// so inter-frame deltas are amplified without producing invalid absolute hits.
+static inline UInt32 acerMapTouchCoord(UInt32 value, UInt32 srcMax, UInt32 dstMax,
+                                       UInt32 gainNum, UInt32 gainDen) {
+    if (srcMax == 0 || dstMax == 0 || gainDen == 0)
+        return 0;
+    Int64 base = (Int64)value * dstMax / srcMax;
+    Int64 center = (Int64)dstMax / 2;
+    Int64 scaled = (base - center) * gainNum / gainDen + center;
+    if (scaled < 0)
+        return 0;
+    if (scaled > (Int64)dstMax)
+        return dstMax;
+    return (UInt32)scaled;
+}
+
 MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouchEvent event, AbsoluteTime timestamp) {
     IOService* aggregator = findRmiBus();
     if (!aggregator) {
@@ -98,6 +115,10 @@ MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouc
     // Normalize touchscreen coordinates into the RMIBus (trackpad) logical space.
     // VoodooInputSimulatorDevice has one logical_max/transform for the whole
     // instance, so both devices must agree on a single coordinate system.
+    // The USB panel is ~3x larger physically than the trackpad (309x174mm vs
+    // 102x62mm), so a raw full-screen mapping produces ~1/3 the MT2 motion per
+    // millimetre. Apply a center-anchored gain matching the physical size ratio
+    // and clamp inside the shared plane so macOS scroll/pinch feels comparable.
     if (message.contact_count > 5)
         message.contact_count = 5;
     if (parentProvider && parentProvider->logical_max_x && parentProvider->logical_max_y) {
@@ -108,12 +129,10 @@ MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouc
             UInt32 dstY = tpMaxY->unsigned32BitValue();
             for (UInt32 i = 0; i < message.contact_count; i++) {
                 VoodooInputTransducer* t = &message.transducers[i];
-                UInt32 nx = (UInt32)((uint64_t)t->currentCoordinates.x * dstX / parentProvider->logical_max_x);
-                UInt32 ny = (UInt32)((uint64_t)t->currentCoordinates.y * dstY / parentProvider->logical_max_y);
-                t->previousCoordinates.x = (UInt32)((uint64_t)t->previousCoordinates.x * dstX / parentProvider->logical_max_x);
-                t->previousCoordinates.y = (UInt32)((uint64_t)t->previousCoordinates.y * dstY / parentProvider->logical_max_y);
-                t->currentCoordinates.x = nx;
-                t->currentCoordinates.y = ny;
+                t->currentCoordinates.x = acerMapTouchCoord(t->currentCoordinates.x, parentProvider->logical_max_x, dstX, 303, 100);
+                t->currentCoordinates.y = acerMapTouchCoord(t->currentCoordinates.y, parentProvider->logical_max_y, dstY, 280, 100);
+                t->previousCoordinates.x = acerMapTouchCoord(t->previousCoordinates.x, parentProvider->logical_max_x, dstX, 303, 100);
+                t->previousCoordinates.y = acerMapTouchCoord(t->previousCoordinates.y, parentProvider->logical_max_y, dstY, 280, 100);
             }
         }
     }
