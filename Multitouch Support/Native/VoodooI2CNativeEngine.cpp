@@ -10,6 +10,7 @@
 
 #define super VoodooI2CMultitouchEngine
 OSDefineMetaClassAndStructors(VoodooI2CNativeEngine, VoodooI2CMultitouchEngine);
+#define kIOMessageAcerTouchscreenInput iokit_vendor_specific_msg(0xAC01)
 
 // Center-anchored coordinate mapping with motion gain, clamped to the shared
 // MT2 logical plane. Both current and previous coordinates use the same map,
@@ -37,11 +38,23 @@ MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouc
     message.timestamp = timestamp;
     message.contact_count = event.contact_count;
     memset(message.transducers, 0, VOODOO_INPUT_MAX_TRANSDUCERS * sizeof(VoodooInputTransducer));
-    
-    VoodooI2CDigitiserTransducer* firstTransducer = (VoodooI2CDigitiserTransducer*) event.transducers->getObject(0);
 
-    if (!firstTransducer)
+    // Zero-contact lift-off report from the touchscreen (sent after a pinch):
+    // forward it to RMIBus so VoodooInput gets a clean all-up frame and macOS
+    // terminates the zoom gesture instead of keeping stale fingers active.
+    if (event.contact_count == 0) {
+        aggregator->message(kIOMessageAcerTouchscreenInput, this, &message);
         return MultitouchReturnBreak;
+    }
+
+    VoodooI2CDigitiserTransducer* firstTransducer = event.transducers ?
+        (VoodooI2CDigitiserTransducer*) event.transducers->getObject(0) : nullptr;
+
+    if (!firstTransducer) {
+        message.contact_count = 0;
+        aggregator->message(kIOMessageAcerTouchscreenInput, this, &message);
+        return MultitouchReturnBreak;
+    }
     
     if (firstTransducer->type == kDigitiserTransducerStylus)
         stylus_check = 1;
