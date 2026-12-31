@@ -148,15 +148,6 @@ MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouc
     }
 
     aggregator->message(kIOMessageAcerTouchscreenInput, this, &message);
-    
-    if (firstTransducer->has_secondary_button && voodooInputInstance) {
-        RelativePointerEvent event;
-        event.dx = 0;
-        event.dy = 0;
-        event.buttons = firstTransducer->physical_button.value();
-        event.timestamp = timestamp;
-        super::messageClient(kIOMessageVoodooTrackpointRelativePointer, voodooInputInstance, &event, sizeof(event));
-    }
     return MultitouchReturnBreak;
 }
 
@@ -169,8 +160,6 @@ bool VoodooI2CNativeEngine::start(IOService* provider) {
     if (!parentProvider) {
         return false;
     }
-    
-    voodooInputInstance = nullptr;
     
     setProperty(VOODOO_INPUT_LOGICAL_MAX_X_KEY, parentProvider->logical_max_x, 32);
     setProperty(VOODOO_INPUT_LOGICAL_MAX_Y_KEY, parentProvider->logical_max_y, 32);
@@ -237,12 +226,6 @@ bool VoodooI2CNativeEngine::isForceClickEnabled() {
     return lastIsForceClickEnabled;
 }
 
-void VoodooI2CNativeEngine::onPropertyChange() {
-    if (voodooInputInstance) {
-        super::messageClient(kIOMessageVoodooInputUpdatePropertiesNotification, voodooInputInstance);
-    }
-}
-
 void VoodooI2CNativeEngine::stop(IOService* provider) {
     OSSafeReleaseNULL(rmiBus);
     super::stop(provider);
@@ -266,28 +249,4 @@ IOService* VoodooI2CNativeEngine::findRmiBus() {
     }
     match->release();
     return rmiBus;
-}
-
-bool VoodooI2CNativeEngine::handleOpen(IOService *forClient, IOOptionBits options, void *arg) {
-    if (forClient && forClient->getProperty(VOODOO_INPUT_IDENTIFIER)) {
-        voodooInputInstance = forClient;
-        voodooInputInstance->retain();
-        
-        return true;
-    }
-    return false;
-}
-
-bool VoodooI2CNativeEngine::handleIsOpen(const IOService *forClient) const {
-    return voodooInputInstance != nullptr && forClient == voodooInputInstance;
-}
-
-void VoodooI2CNativeEngine::handleClose(IOService *forClient, IOOptionBits options) {
-    if (voodooInputInstance && forClient == voodooInputInstance) {
-        OSSafeReleaseNULL(voodooInputInstance);
-    }
-}
-
-bool VoodooI2CNativeEngine::willTerminate(IOService *provider, IOOptionBits options) {
-    return super::willTerminate(provider, options);
 }
