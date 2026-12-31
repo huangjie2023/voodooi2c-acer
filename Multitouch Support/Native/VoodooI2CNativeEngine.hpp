@@ -20,26 +20,24 @@
 #include "VoodooInputMultitouch/VoodooInputTransducer.h"
 #include "VoodooInputMultitouch/VoodooInputMessages.h"
 
+// Must match kIOMessageAcerTouchscreenInput in RMIBus.hpp (voodoormi-acer).
+#define kIOMessageAcerTouchscreenInput iokit_vendor_specific_msg(0xAC01)
+
 class EXPORT VoodooI2CNativeEngine : public VoodooI2CMultitouchEngine {
     OSDeclareDefaultStructors(VoodooI2CNativeEngine);
     
     VoodooInputEvent message;
     VoodooI2CMultitouchInterface* parentProvider;
-    IOService* voodooInputInstance;
+    IOService* rmiBus {nullptr};
 
     bool lastIsForceClickEnabled = false;
     AbsoluteTime lastForceClickPropertyUpdateTime;
 
     bool isForceClickEnabled();
+    IOService* findRmiBus();
  public:
     bool start(IOService* provider) override;
     void stop(IOService* provider) override;
-    
-    bool handleOpen(IOService *forClient, IOOptionBits options, void *arg) override;
-    bool handleIsOpen(const IOService *forClient) const override;
-    void handleClose(IOService *forClient, IOOptionBits options) override;
-    void onPropertyChange() override;
-    bool willTerminate(IOService* provider, IOOptionBits options) override;
     
     MultitouchReturn handleInterruptReport(VoodooI2CMultitouchEvent event, AbsoluteTime timestamp);
  private:
