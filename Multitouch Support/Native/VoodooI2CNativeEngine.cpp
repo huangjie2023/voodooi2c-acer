@@ -12,7 +12,8 @@
 OSDefineMetaClassAndStructors(VoodooI2CNativeEngine, VoodooI2CMultitouchEngine);
 
 MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouchEvent event, AbsoluteTime timestamp) {
-    if (!voodooInputInstance) {
+    IOService* aggregator = findRmiBus();
+    if (!aggregator) {
         return MultitouchReturnContinue;
     }
 
@@ -94,9 +95,40 @@ MultitouchReturn VoodooI2CNativeEngine::handleInterruptReport(VoodooI2CMultitouc
         message.transducers[thumb_index].fingerType = kMT2FingerTypeThumb;
     }
         
-    super::messageClient(kIOMessageVoodooInputMessage, voodooInputInstance, &message, sizeof(VoodooInputEvent));
+    // Normalize touchscreen coordinates into the RMIBus (trackpad) logical space.
+    // VoodooInputSimulatorDevice has one logical_max/transform for the whole
+    // instance, so both devices must agree on a single coordinate system.
+    if (message.contact_count > 5)
+        message.contact_count = 5;
+    if (parentProvider && parentProvider->logical_max_x && parentProvider->logical_max_y) {
+        OSNumber* tpMaxX = OSDynamicCast(OSNumber, aggregator->getProperty(VOODOO_INPUT_LOGICAL_MAX_X_KEY, gIOServicePlane, kIORegistryIterateRecursively));
+        OSNumber* tpMaxY = OSDynamicCast(OSNumber, aggregator->getProperty(VOODOO_INPUT_LOGICAL_MAX_Y_KEY, gIOServicePlane, kIORegistryIterateRecursively));
+        if (tpMaxX && tpMaxY) {
+            UInt32 dstX = tpMaxX->unsigned32BitValue();
+            UInt32 dstY = tpMaxY->unsigned32BitValue();
+            for (UInt32 i = 0; i < message.contact_count; i++) {
+                VoodooInputTransducer* t = &message.transducers[i];
+                UInt32 nx = (UInt32)((uint64_t)t->currentCoordinates.x * dstX / parentProvider->logical_max_x);
+                UInt32 ny = (UInt32)((uint64_t)t->currentCoordinates.y * dstY / parentProvider->logical_max_y);
+                t->previousCoordinates.x = (UInt32)((uint64_t)t->previousCoordinates.x * dstX / parentProvider->logical_max_x);
+                t->previousCoordinates.y = (UInt32)((uint64_t)t->previousCoordinates.y * dstY / parentProvider->logical_max_y);
+                t->currentCoordinates.x = nx;
+                t->currentCoordinates.y = ny;
+            }
+        }
+    }
+    // Trackpad owns secondaryId 0..9 and the sole physical button; touchscreen
+    // uses 10..14 so MT2 4-bit touch IDs never collide.
+    for (UInt32 i = 0; i < message.contact_count; i++) {
+        VoodooInputTransducer* t = &message.transducers[i];
+        t->secondaryId = 10 + i;
+        t->isPhysicalButtonDown = false;
+        t->supportsPressure = false;
+    }
+
+    aggregator->message(kIOMessageAcerTouchscreenInput, this, &message);
     
-    if (firstTransducer->has_secondary_button) {
+    if (firstTransducer->has_secondary_button && voodooInputInstance) {
         RelativePointerEvent event;
         event.dx = 0;
         event.dy = 0;
@@ -125,7 +157,6 @@ bool VoodooI2CNativeEngine::start(IOService* provider) {
     setProperty(VOODOO_INPUT_PHYSICAL_MAX_X_KEY, parentProvider->physical_max_x, 32);
     setProperty(VOODOO_INPUT_PHYSICAL_MAX_Y_KEY, parentProvider->physical_max_y, 32);
 
-    
     stylus_check = 0;
 
     return true;
@@ -192,7 +223,28 @@ void VoodooI2CNativeEngine::onPropertyChange() {
 }
 
 void VoodooI2CNativeEngine::stop(IOService* provider) {
+    OSSafeReleaseNULL(rmiBus);
     super::stop(provider);
+}
+
+IOService* VoodooI2CNativeEngine::findRmiBus() {
+    if (rmiBus) {
+        return rmiBus;
+    }
+    OSDictionary* match = serviceMatching("RMIBus");
+    if (!match) {
+        return nullptr;
+    }
+    OSIterator* iter = getMatchingServices(match);
+    if (iter) {
+        rmiBus = OSDynamicCast(IOService, iter->getNextObject());
+        if (rmiBus) {
+            rmiBus->retain();
+        }
+        iter->release();
+    }
+    match->release();
+    return rmiBus;
 }
 
 bool VoodooI2CNativeEngine::handleOpen(IOService *forClient, IOOptionBits options, void *arg) {
